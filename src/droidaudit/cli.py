@@ -1,9 +1,15 @@
 import sys
+from collections import Counter
 
 import click
 
 from . import __version__
 from .apk_loader import InvalidAPKError, load_apk
+from .manifest import parse_manifest
+
+
+def _fmt(value):
+    return "not set" if value is None else str(value).lower()
 
 
 @click.command()
@@ -18,9 +24,13 @@ from .apk_loader import InvalidAPKError, load_apk
 def main(apk, fail_on):
     """Scan an Android APK for security weaknesses."""
     try:
-        _, info = load_apk(apk)
+        apk_obj, info = load_apk(apk)
+        manifest = parse_manifest(apk_obj)
     except InvalidAPKError as exc:
         click.echo(f"Error: {exc}", err=True)
+        sys.exit(2)
+    except Exception as exc:
+        click.echo(f"Error: could not read manifest: {exc}", err=True)
         sys.exit(2)
 
     click.echo(f"droid-audit {__version__}")
@@ -33,6 +43,21 @@ def main(apk, fail_on):
     click.echo(f"Min SDK      : {info.min_sdk}")
     click.echo(f"Target SDK   : {info.target_sdk}")
     click.echo(f"Permissions  : {len(info.permissions)}")
+    click.echo("-" * 50)
+    click.echo("Manifest")
+    click.echo(f"  debuggable        : {_fmt(manifest.debuggable)}")
+    click.echo(f"  allowBackup       : {_fmt(manifest.allow_backup)}")
+    click.echo(f"  cleartext traffic : {_fmt(manifest.uses_cleartext_traffic)}")
+    click.echo(f"  network sec config: {manifest.network_security_config or 'none'}")
+    counts = Counter(c.kind for c in manifest.components)
+    summary = ", ".join(f"{n} {k}" for k, n in sorted(counts.items())) or "none"
+    click.echo(f"  components        : {summary}")
+    exported = manifest.exported_components()
+    click.echo(f"  exported          : {len(exported)}")
+    for c in exported:
+        note = " (implicit)" if c.exported_implicitly else ""
+        guard = f" [permission: {c.permission}]" if c.permission else ""
+        click.echo(f"    - {c.kind}: {c.name}{note}{guard}")
     click.echo("-" * 50)
     click.echo("Rule scanning is coming in the next days.")
 

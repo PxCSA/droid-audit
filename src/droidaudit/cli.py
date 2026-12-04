@@ -1,6 +1,9 @@
+import sys
+
 import click
 
 from . import __version__
+from .apk_loader import InvalidAPKError, load_apk
 
 
 @click.command()
@@ -14,9 +17,24 @@ from . import __version__
 @click.version_option(__version__)
 def main(apk, fail_on):
     """Scan an Android APK for security weaknesses."""
+    try:
+        _, info = load_apk(apk)
+    except InvalidAPKError as exc:
+        click.echo(f"Error: {exc}", err=True)
+        sys.exit(2)
+
     click.echo(f"droid-audit {__version__}")
-    click.echo(f"Target: {apk}")
-    click.echo("Scanner not implemented yet (coming Day 2).")
+    click.echo("-" * 50)
+    click.echo(f"File         : {info.path}")
+    click.echo(f"SHA-256      : {info.sha256}")
+    click.echo(f"App name     : {info.app_name}")
+    click.echo(f"Package      : {info.package}")
+    click.echo(f"Version      : {info.version_name} (code {info.version_code})")
+    click.echo(f"Min SDK      : {info.min_sdk}")
+    click.echo(f"Target SDK   : {info.target_sdk}")
+    click.echo(f"Permissions  : {len(info.permissions)}")
+    click.echo("-" * 50)
+    click.echo("Rule scanning is coming in the next days.")
 
 
 if __name__ == "__main__":
